@@ -12,6 +12,7 @@ declare module "webext-bridge" {
         show_alert: string;
         show_log:string[];
         check_selected_text_for_links:null;
+        check_all_links_in_page:null;
         test_http_port: ProtocolWithReturn<number, boolean>;
         test_native_messaging: ProtocolWithReturn<undefined, boolean>;
         is_app_reachable: ProtocolWithReturn<undefined, boolean>;

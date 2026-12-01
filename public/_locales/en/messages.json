@@ -11,6 +11,9 @@
   "context_menu_download_with_abdm": {
     "message": "Download with AB DM"
   },
+  "context_menu_download_all_links_with_abdm": {
+    "message": "Download all links on this page with AB DM"
+  },
   "context_menu_download_selected_links_with_abdm": {
     "message": "Download selected links with AB DM"
   },
@@ -61,6 +64,12 @@
   },
   "config_show_popups_description": {
     "message": "Show popup on selections which have links"
+  },
+  "config_capture_all_browser_downloads": {
+    "message": "Capture All Browser Downloads"
+  },
+  "config_capture_all_browser_downloads_description": {
+    "message": "Also capture downloads the browser starts by itself even when their file type is not in the list above (for example files without an extension). Blob, data and POST downloads always stay in the browser."
   },
   "config_context_menu": {
     "message": "Add To Context Menu"

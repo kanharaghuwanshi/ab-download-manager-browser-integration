@@ -77,6 +77,9 @@ class ToolsViewModel extends EventAwareViewModel<ToolsViewModelEvent> implements
     autoCaptureLinks!: boolean
 
     @observable
+    captureAllBrowserDownloads!: boolean
+
+    @observable
     silentAddDownload!: boolean
     @observable
     silentStartDownload!: boolean
@@ -110,6 +113,10 @@ class ToolsViewModel extends EventAwareViewModel<ToolsViewModelEvent> implements
 
     setAutoCaptureLinks(value: boolean) {
         Configs.setConfigItem("autoCaptureLinks", value)
+    }
+
+    setCaptureAllBrowserDownloads(value: boolean) {
+        Configs.setConfigItem("captureAllBrowserDownloads", value)
     }
 
     setRegisteredFileTypes(types: string[]) {
@@ -280,6 +287,11 @@ const SettingsSection: React.FC<{ vm: ToolsViewModel }> = observer((props) => {
                 setBypassShortcut={(v) => vm.setShortCut(v)}
             />
             <Divider/>
+            <CaptureAllBrowserDownloadsSection
+                value={vm.captureAllBrowserDownloads}
+                toggle={(v) => vm.setCaptureAllBrowserDownloads(v)}
+            />
+            <Divider/>
             <ShowPopupSection value={vm.popupEnabled} toggle={(v) => vm.setPopupEnabled(v)}/>
             <Divider/>
             <ContextMenuEnabledSection value={vm.contextMenuEnabled} toggle={(v) => vm.setContextMenuEnabled(v)}/>
@@ -358,6 +370,26 @@ function ShowPopupSection(
         }
         description={
             <div>{browser.i18n.getMessage("config_show_popups_description")}</div>
+        }
+    />
+}
+
+function CaptureAllBrowserDownloadsSection(
+    props: {
+        value: boolean,
+        toggle: (v: boolean) => void
+    }
+) {
+    return <OptionItem
+        title={
+            <div>{browser.i18n.getMessage("config_capture_all_browser_downloads")}</div>
+        }
+        toggle={
+            <input checked={props.value} onChange={event => props.toggle(event.target.checked)} type="checkbox"
+                   className="checkbox"/>
+        }
+        description={
+            <div>{browser.i18n.getMessage("config_capture_all_browser_downloads_description")}</div>
         }
     />
 }

@@ -28,6 +28,8 @@ export type InterceptedBrowserRequestWithResponse = {
     finalRequest: WebRequest.OnSendHeadersDetailsType,
     finalResponse?: WebRequest.OnHeadersReceivedDetailsType,
     handledOnWebRequest?: boolean,
+    // MyIDM: resolves to true when the app took the download (set when it was sent from webRequest)
+    appDecision?: Promise<boolean>,
 }
 
 export abstract class DownloadLinkInterceptor {
@@ -374,7 +376,9 @@ export abstract class DownloadLinkInterceptor {
                     request.handledOnWebRequest = true
                     // direct download
                     const downloadRequestItem = this.createDirectDownloadItemFromWebRequest(request.finalRequest)
-                    const requestAccepted = await this.requestAddDownload(downloadRequestItem);
+                    const decision = this.requestAddDownload(downloadRequestItem)
+                    request.appDecision = decision
+                    const requestAccepted = await decision;
                     if (requestAccepted) {
                         // if (!this.canBlockResponse()) {
                         // in chrome, we must cancel download using downloads api
@@ -438,7 +442,8 @@ export abstract class DownloadLinkInterceptor {
             // we might already start download in webRequest so just cancel it here
             if (interceptedRequest?.handledOnWebRequest) {
                 // console.log("interceptedRequest already handled")
-                await this.cancelDownload(details.id)
+                // MyIDM: don't cancel before the app answered, or the file is lost when the app is down
+                await this.handOverToApp(details.id, interceptedRequest.appDecision ?? Promise.resolve(true))
                 return
             }
             if (interceptedRequest) {
@@ -484,12 +489,13 @@ export abstract class DownloadLinkInterceptor {
                     return
                 }
                 const responseHeaders = getHeaders(response.responseHeaders)
-                if (!this.isDirectDownloadContent(response, responseHeaders)) {
+                // MyIDM: the browser already decided this is a download, so with captureAllBrowserDownloads
+                // the registered file types don't matter here
+                if (!getLatestConfig().captureAllBrowserDownloads && !this.isDirectDownloadContent(response, responseHeaders)) {
                     return
                 }
             }
 
-            await this.cancelDownload(details.id)
             const item: DownloadRequestItem = {
                 link: downloadUrl,
                 description: null,
@@ -498,8 +504,30 @@ export abstract class DownloadLinkInterceptor {
                 suggestedName: null,
                 type: "http",
             };
-            await this.requestAddDownload(item)
+            await this.handOverToApp(details.id, this.requestAddDownload(item))
         })
+    }
+
+    /**
+     * MyIDM: pause the browser's own download while the app is asked to take it, then cancel it if the app accepted
+     * or resume it if the app is down / refused. Before this, MV3 cancelled first and a refused download was lost.
+     */
+    private async handOverToApp(downloadId: number, accepted: Promise<boolean>) {
+        await browser.downloads.pause(downloadId).catch(() => {
+            // already finished (tiny file) or not pausable; the decision below still applies
+        })
+        let takenByApp = false
+        try {
+            takenByApp = await accepted
+        } catch (e) {
+            takenByApp = false
+        }
+        if (takenByApp) {
+            await this.cancelDownload(downloadId)
+        } else {
+            await browser.downloads.resume(downloadId).catch(() => {
+            })
+        }
     }
 
     private shouldSkipUninterceptedDownloads() {

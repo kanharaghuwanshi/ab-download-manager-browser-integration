@@ -61,6 +61,8 @@ export const MAX_ALLOWED_PORT = 65535
  */
 const ConfigType = z.object({
     autoCaptureLinks: z.boolean().catch(true),
+    // MyIDM: also take downloads the browser itself starts even if their file type is not in registeredFileTypes
+    captureAllBrowserDownloads: z.boolean().catch(true),
     popupEnabled: z.boolean().catch(true),
     contextMenuEnabled: z.boolean().catch(true),
     port: z.int()

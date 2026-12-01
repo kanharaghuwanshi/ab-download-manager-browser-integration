@@ -10,6 +10,7 @@ import {DisposablePossibleType} from "~/utils/disposable";
 const optionIds = Object.freeze({
     downloadWithAbDm: "download-with-ab-dm",
     downloadSelectedWithAbDm: "download-selected-with-ab-dm",
+    downloadAllLinksWithAbDm: "download-all-links-with-ab-dm",
 })
 
 async function recreateOptions(
@@ -22,6 +23,13 @@ async function recreateOptions(
             title: browser.i18n.getMessage("context_menu_download_selected_links_with_abdm"),
             contexts: [
                 "selection"
+            ]
+        })
+        browser.contextMenus.create({
+            id: optionIds.downloadAllLinksWithAbDm,
+            title: browser.i18n.getMessage("context_menu_download_all_links_with_abdm"),
+            contexts: [
+                "page"
             ]
         })
         browser.contextMenus.create({
@@ -60,6 +68,22 @@ function createOnCLickHandlers() {
                 await addDownload([downloadRequest])
                 // backgroundReceiveMessage(addDownloadCommand([downloadRequest]))
                 break
+            case optionIds.downloadAllLinksWithAbDm: {
+                const pageTabId = clickedTab?.id
+                    ?? (await browser.tabs.query({active: true, currentWindow: true}))[0]?.id
+                if (pageTabId === undefined) {
+                    break
+                }
+                await sendMessage(
+                    DefinedCommands.CHECK_ALL_LINKS_IN_PAGE,
+                    null,
+                    {
+                        tabId: pageTabId,
+                        context: "content-script",
+                    }
+                )
+                break
+            }
             case optionIds.downloadSelectedWithAbDm:
                 // the tab has to come from the click itself, tabs.query({active:true})
                 // returns the active tab of every window and the first one is rarely ours
