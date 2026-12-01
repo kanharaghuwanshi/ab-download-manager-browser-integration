@@ -1,4 +1,4 @@
-import {getLinksFromSelection} from "~/utils/LinkExtractor";
+import {getAllLinksInPage, getLinksFromSelection} from "~/utils/LinkExtractor";
 import * as selectionPopup from "~/popup/selection/SelectionPopup";
 import * as MediaPopup from "~/popup/media/MediaSelectionPopup";
 import {debounce} from "~/utils/Debaunce";
@@ -24,6 +24,15 @@ async function checkAndReportLinks() {
         return
     }
     let downloadItems = getLinksFromSelection(selection)
+    if (downloadItems.length == 0) {
+        alert(createAlertStringForMyExtension(browser.i18n.getMessage("popup_alert_no_link_detected")))
+        return
+    }
+    await addDownloads(downloadItems)
+}
+
+async function reportAllLinksInPage() {
+    const downloadItems = getAllLinksInPage()
     if (downloadItems.length == 0) {
         alert(createAlertStringForMyExtension(browser.i18n.getMessage("popup_alert_no_link_detected")))
         return
@@ -116,6 +125,9 @@ export default defineExtensionEntry()
             })
             onMessage(DefinedCommands.CHECK_SELECTED_TEXT_FOR_LINKS, (msg) => {
                 checkAndReportLinks()
+            })
+            onMessage(DefinedCommands.CHECK_ALL_LINKS_IN_PAGE, (msg) => {
+                reportAllLinksInPage()
             })
             onMessage(DefinedCommands.DOWNLOADABLE_MEDIA_DETECTED, (msg) => {
                 MediaPopup.updatePopup(msg.data)

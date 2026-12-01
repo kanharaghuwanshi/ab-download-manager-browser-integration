@@ -11,6 +11,9 @@
   "context_menu_download_with_abdm": {
     "message": "Download with AB DM"
   },
+  "context_menu_download_all_links_with_abdm": {
+    "message": "Download all links on this page with AB DM"
+  },
   "context_menu_download_selected_links_with_abdm": {
     "message": "Download selected links with AB DM"
   },
