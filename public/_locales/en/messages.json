@@ -62,6 +62,12 @@
   "config_show_popups_description": {
     "message": "Show popup on selections which have links"
   },
+  "config_capture_all_browser_downloads": {
+    "message": "Capture All Browser Downloads"
+  },
+  "config_capture_all_browser_downloads_description": {
+    "message": "Also capture downloads the browser starts by itself even when their file type is not in the list above (for example files without an extension). Blob, data and POST downloads always stay in the browser."
+  },
   "config_context_menu": {
     "message": "Add To Context Menu"
   },

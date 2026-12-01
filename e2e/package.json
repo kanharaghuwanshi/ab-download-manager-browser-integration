@@ -1,0 +1,13 @@
+{
+  "name": "abdm-extension-e2e",
+  "private": true,
+  "description": "MyIDM: end-to-end capture tests for the browser extension (local test page + mock app + puppeteer)",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "25.19.0"
+  }
+}
