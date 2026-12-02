@@ -30,6 +30,8 @@ export type InterceptedBrowserRequestWithResponse = {
     handledOnWebRequest?: boolean,
     // MyIDM: resolves to true when the app took the download (set when it was sent from webRequest)
     appDecision?: Promise<boolean>,
+    // MyIDM: the app was asked and did not take it, the browser keeps it (don't ask a second time)
+    refusedByApp?: boolean,
 }
 
 export abstract class DownloadLinkInterceptor {
@@ -443,6 +445,9 @@ export abstract class DownloadLinkInterceptor {
             let downloadUrl = details.url
             let downloadPage: string | null = null
 
+            if (interceptedRequest?.refusedByApp) {
+                return
+            }
             // we might already start download in webRequest so just cancel it here
             if (interceptedRequest?.handledOnWebRequest) {
                 // console.log("interceptedRequest already handled")
@@ -611,6 +616,7 @@ export abstract class DownloadLinkInterceptor {
         // since we check this flag in browser.download.onCreate
         // we can simply revert it back to false so the browser can automatically download it
         request.handledOnWebRequest = false
+        request.refusedByApp = true
         if (!this.canBlockResponse()) {
             // NO-OP for now. needs improvements
 
