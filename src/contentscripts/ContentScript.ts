@@ -64,7 +64,8 @@ export default defineExtensionEntry()
                         type: addDownloadType,
                         downloadPage: location.href,
                         headers: media.requestHeaders ?? null,
-                        description: null
+                        description: null,
+                        selectedVariant: media.selectedVariant ?? null,
                     }
                 ])
                 MediaPopup.toggleList(false)

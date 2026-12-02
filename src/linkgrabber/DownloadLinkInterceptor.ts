@@ -1,3 +1,4 @@
+import * as HLSUtils from "~/media/HLSUtils";
 import * as Configs from "~/configs/Config";
 import {getLatestConfig} from "~/configs/Config";
 import {inRange} from "~/utils/NumberUtils";
@@ -107,7 +108,7 @@ export abstract class DownloadLinkInterceptor {
         responseHeaders: Headers,
     ): InterceptedMediaResult | false {
         const type = getContentType(responseHeaders)
-        if (!type) {
+        if (!type || HLSUtils.isHLSResponse(url, type)) {
             return false
         }
         for (const hlsType of ["video", "audio"]) {
@@ -344,13 +345,9 @@ export abstract class DownloadLinkInterceptor {
                 }
                 this.checkForHLS(details, request.finalRequest)
             }, {
-                types: ["xmlhttprequest"],
-                urls: [
-                    "http://*/*.m3u8",
-                    "https://*/*.m3u8",
-                    "http://*/*.m3u8?*",
-                    "https://*/*.m3u8?*",
-                ],
+                // MyIDM: many players use links without .m3u8, so the Content-Type decides too (see checkForHLS)
+                types: ["xmlhttprequest", "media", "other"],
+                urls: ["*://*/*"],
             },
             [
                 "responseHeaders"
@@ -670,7 +667,12 @@ export abstract class DownloadLinkInterceptor {
     }
 
     private checkForHLS(details: WebRequest.OnResponseStartedDetailsType, request: WebRequest.OnSendHeadersDetailsType) {
-        if (!this.shouldProcessMedia(details)) {
+        const contentType = getContentType(getHeaders(details.responseHeaders))
+        if (!inRange(details.statusCode, 200, 299) || !HLSUtils.isHLSResponse(details.url, contentType)) {
+            return
+        }
+        // a playlist is always small, the minimum file size is not meant for it
+        if (!this.shouldProcessMedia(details, false)) {
             return
         }
         const isHLS = this.isHLSRequest(
@@ -686,7 +688,10 @@ export abstract class DownloadLinkInterceptor {
         }
     }
 
-    private shouldProcessMedia(details: WebRequest.OnResponseStartedDetailsType | WebRequest.OnCompletedDetailsType) {
+    private shouldProcessMedia(
+        details: WebRequest.OnResponseStartedDetailsType | WebRequest.OnCompletedDetailsType,
+        checkSize: boolean = true,
+    ) {
         if (!Configs.getLatestConfig().popupEnabled) {
             return false
         }
@@ -708,7 +713,7 @@ export abstract class DownloadLinkInterceptor {
         }
         // check file size minimum requirement
         const contentLength = getContentLength(getHeaders(details.responseHeaders))
-        if (!this.doWeAcceptThisFileSize(contentLength)) {
+        if (checkSize && !this.doWeAcceptThisFileSize(contentLength)) {
             return false
         }
         return true
