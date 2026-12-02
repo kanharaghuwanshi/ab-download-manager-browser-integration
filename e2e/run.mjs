@@ -86,7 +86,8 @@ async function runBrowser(name, site, app) {
             const page = await browser.newPage();
             await page.goto(`http://127.0.0.1:${site.port}/`, {waitUntil: "load"});
             await page.click(`#${c.id}`);
-            await sleep(settleMs);
+            // the browser needs about 10 s for this file when the app does not take it
+            await sleep(c.id === "throttled" && ["reject", "down"].includes(appMode) ? Math.max(settleMs, 14000) : settleMs);
 
             const sent = app ? app.adds.filter(a => a.time >= t0).flatMap(itemsOf) : [];
             const match = c.expectUrl ? sent.find(i => (i.link || "").includes(c.expectUrl)) : sent[0];
