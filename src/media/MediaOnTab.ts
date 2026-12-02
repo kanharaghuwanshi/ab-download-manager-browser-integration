@@ -176,7 +176,9 @@ export class MediaOnTab {
         if (playlist.isMasterPlaylist) {
             const playListEncrypted = HLSUtils.isPlayListEncrypted(playlist);
             const absolute = (uri: string) => resolveVariantUrl(request, uri).url
-            for (let variant of playlist.variants) {
+            // MyIDM: I-frame playlists are thumbnails for seeking, not videos
+            const variants = playlist.variants.filter(variant => !variant.isIFrameOnly)
+            for (let variant of variants) {
                 // the same key processHLS() uses below
                 const processingMedia = this.getOrCreateProcessingMedia(absolute(variant.uri));
                 processingMedia.masterUrl = request.url
@@ -195,7 +197,7 @@ export class MediaOnTab {
             if (playListEncrypted) {
                 return
             }
-            playlist.variants.forEach(variant => {
+            variants.forEach(variant => {
                     const newRequest = run(() =>
                         resolveVariantUrl(request, variant.uri)
                     )
