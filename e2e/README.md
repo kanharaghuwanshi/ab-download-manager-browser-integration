@@ -8,11 +8,13 @@ Your normal browser profiles are never touched.
 cd ..; npm run build:chrome; cd e2e
 npm ci
 node run.mjs                         # Chrome + Edge, mock app accepts   -> results/latest.md
+node run.mjs --app-mode slow         # mock app accepts after 2 s
 node run.mjs --app-mode reject       # mock app answers 500 to /add      -> results/app-reject.md
 node run.mjs --app-mode down         # no app at all                     -> results/app-down.md
 node run.mjs --no-extension          # control: what the browser does by itself
 node run.mjs --browser edge --only plain,cookie --headful
 node servers.mjs --mock-app          # just serve the test page (http://127.0.0.1:18080/) + mock app, click by hand
+node media-e2e.mjs [--real-app] [--stream <m3u8>]   # HLS detection and download, needs ffmpeg
 node nm-check.mjs                    # native messaging ping (needs the packaged app's manifest registered)
 node real-e2e.mjs --browser chrome --url <real file url> --sha256 <hex>   # needs the REAL app on 15151
 ```

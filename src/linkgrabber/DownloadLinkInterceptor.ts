@@ -1,3 +1,4 @@
+import * as HLSUtils from "~/media/HLSUtils";
 import * as Configs from "~/configs/Config";
 import {getLatestConfig} from "~/configs/Config";
 import {inRange} from "~/utils/NumberUtils";
@@ -30,6 +31,8 @@ export type InterceptedBrowserRequestWithResponse = {
     handledOnWebRequest?: boolean,
     // MyIDM: resolves to true when the app took the download (set when it was sent from webRequest)
     appDecision?: Promise<boolean>,
+    // MyIDM: the app was asked and did not take it, the browser keeps it (don't ask a second time)
+    refusedByApp?: boolean,
 }
 
 export abstract class DownloadLinkInterceptor {
@@ -105,7 +108,7 @@ export abstract class DownloadLinkInterceptor {
         responseHeaders: Headers,
     ): InterceptedMediaResult | false {
         const type = getContentType(responseHeaders)
-        if (!type) {
+        if (!type || HLSUtils.isHLSResponse(url, type)) {
             return false
         }
         for (const hlsType of ["video", "audio"]) {
@@ -342,13 +345,9 @@ export abstract class DownloadLinkInterceptor {
                 }
                 this.checkForHLS(details, request.finalRequest)
             }, {
-                types: ["xmlhttprequest"],
-                urls: [
-                    "http://*/*.m3u8",
-                    "https://*/*.m3u8",
-                    "http://*/*.m3u8?*",
-                    "https://*/*.m3u8?*",
-                ],
+                // MyIDM: many players use links without .m3u8, so the Content-Type decides too (see checkForHLS)
+                types: ["xmlhttprequest", "media", "other"],
+                urls: ["*://*/*"],
             },
             [
                 "responseHeaders"
@@ -386,6 +385,10 @@ export abstract class DownloadLinkInterceptor {
                         // then removing it
                         // }
                         await this.onDownloadSendToAppSuccess(request.finalRequest)
+                        if (!this.canBlockResponse() && details.type === "main_frame") {
+                            // not awaited, it only tidies up the tab
+                            void this.leaveTabThatOpenedTheFile(request.finalRequest)
+                        }
                         return this.cancelResponse()
                     } else {
                         await this.onDownloadSendToAppFailed(request)
@@ -439,6 +442,9 @@ export abstract class DownloadLinkInterceptor {
             let downloadUrl = details.url
             let downloadPage: string | null = null
 
+            if (interceptedRequest?.refusedByApp) {
+                return
+            }
             // we might already start download in webRequest so just cancel it here
             if (interceptedRequest?.handledOnWebRequest) {
                 // console.log("interceptedRequest already handled")
@@ -509,6 +515,26 @@ export abstract class DownloadLinkInterceptor {
     }
 
     /**
+     * MyIDM: a file the browser can display (video, audio, pdf) opens in the tab because MV3 can't block the
+     * response. The app has it now, so go back instead of loading it a second time.
+     */
+    private async leaveTabThatOpenedTheFile(request: WebRequest.OnSendHeadersDetailsType) {
+        for (let i = 0; i < 30; i++) {
+            try {
+                const tab = await browser.tabs.get(request.tabId)
+                if (tab.url === request.url) {
+                    await browser.tabs.goBack(request.tabId)
+                    return
+                }
+            } catch (e) {
+                // the tab was closed, or it has no page to go back to
+                return
+            }
+            await new Promise(resolve => setTimeout(resolve, 100))
+        }
+    }
+
+    /**
      * MyIDM: pause the browser's own download while the app is asked to take it, then cancel it if the app accepted
      * or resume it if the app is down / refused. Before this, MV3 cancelled first and a refused download was lost.
      */
@@ -545,8 +571,13 @@ export abstract class DownloadLinkInterceptor {
     async cancelDownload(id: number) {
         try {
             await browser.downloads.cancel(id)
+            // MyIDM: a small file may already be complete (cancel does nothing then). Its file has to go before
+            // the history entry: after erase() the id is unknown and removeFile() fails.
+            const [item] = await browser.downloads.search({id: id})
+            if (item?.state === "complete") {
+                await browser.downloads.removeFile(id)
+            }
             await browser.downloads.erase({id: id})
-            await browser.downloads.removeFile(id)
         } catch (error) {
 
         }
@@ -582,6 +613,7 @@ export abstract class DownloadLinkInterceptor {
         // since we check this flag in browser.download.onCreate
         // we can simply revert it back to false so the browser can automatically download it
         request.handledOnWebRequest = false
+        request.refusedByApp = true
         if (!this.canBlockResponse()) {
             // NO-OP for now. needs improvements
 
@@ -635,7 +667,12 @@ export abstract class DownloadLinkInterceptor {
     }
 
     private checkForHLS(details: WebRequest.OnResponseStartedDetailsType, request: WebRequest.OnSendHeadersDetailsType) {
-        if (!this.shouldProcessMedia(details)) {
+        const contentType = getContentType(getHeaders(details.responseHeaders))
+        if (!inRange(details.statusCode, 200, 299) || !HLSUtils.isHLSResponse(details.url, contentType)) {
+            return
+        }
+        // a playlist is always small, the minimum file size is not meant for it
+        if (!this.shouldProcessMedia(details, false)) {
             return
         }
         const isHLS = this.isHLSRequest(
@@ -651,7 +688,10 @@ export abstract class DownloadLinkInterceptor {
         }
     }
 
-    private shouldProcessMedia(details: WebRequest.OnResponseStartedDetailsType | WebRequest.OnCompletedDetailsType) {
+    private shouldProcessMedia(
+        details: WebRequest.OnResponseStartedDetailsType | WebRequest.OnCompletedDetailsType,
+        checkSize: boolean = true,
+    ) {
         if (!Configs.getLatestConfig().popupEnabled) {
             return false
         }
@@ -673,7 +713,7 @@ export abstract class DownloadLinkInterceptor {
         }
         // check file size minimum requirement
         const contentLength = getContentLength(getHeaders(details.responseHeaders))
-        if (!this.doWeAcceptThisFileSize(contentLength)) {
+        if (checkSize && !this.doWeAcceptThisFileSize(contentLength)) {
             return false
         }
         return true

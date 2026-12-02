@@ -36,6 +36,7 @@ export const CASES = [
     {id: "cross-origin", title: "Cross-origin link (localhost vs 127.0.0.1)", html: (site) => `<a id="cross-origin" href="http://localhost:${site}/files/cross.zip">cross.zip</a>`, expectUrl: "/files/cross.zip"},
     {id: "tiny", title: "Tiny file (1 KB) that finishes instantly", html: `<a id="tiny" href="/tiny/tiny.zip">tiny.zip</a>`, expectUrl: "/tiny/tiny.zip"},
     {id: "cross-redirect", title: "Redirect to another origin (like GitHub -> CDN)", html: (site) => `<a id="cross-redirect" href="/xredirect/cdn.zip">cross redirect</a>`, expectUrl: "/files/cdn.zip"},
+    {id: "throttled", title: "Slow 6 MB file (still running when the app answers)", html: `<a id="throttled" href="/throttled/slow.zip">slow.zip</a>`, expectUrl: "/throttled/slow.zip"},
     {id: "large-mp4", title: "Video file link (.mp4)", html: `<a id="large-mp4" href="/files/movie.mp4">movie.mp4</a>`, expectUrl: "/files/movie.mp4"},
 ];
 
@@ -96,6 +97,20 @@ export function startSite(port = 0) {
             res.writeHead(302, {Location: `http://localhost:${server.address().port}/files/` + p.substring("/xredirect/".length)});
             return res.end();
         }
+        if (p.startsWith("/throttled/")) {
+            const chunk = Buffer.alloc(64 * 1024, 9), total = 96; // 6 MB at about 640 KB/s
+            res.writeHead(200, {"Content-Type": "application/zip", "Content-Length": chunk.length * total});
+            let sent = 0;
+            const timer = setInterval(() => {
+                if (res.destroyed || sent === total) {
+                    clearInterval(timer);
+                    return res.end();
+                }
+                res.write(chunk);
+                sent++;
+            }, 100);
+            return;
+        }
         if (p.startsWith("/tiny/")) {
             const body = Buffer.alloc(1024, 7);
             res.writeHead(200, {"Content-Type": "application/zip", "Content-Length": body.length});
@@ -113,7 +128,7 @@ export function startSite(port = 0) {
 }
 
 /** Mock of the AB Download Manager integration server (POST /ping, POST /add, GET /queues). */
-export function startMockApp(port = 15151, {accept = true} = {}) {
+export function startMockApp(port = 15151, {accept = true, delayMs = 0} = {}) {
     const adds = [];
     const state = {accept};
     const server = http.createServer((req, res) => {
@@ -136,8 +151,10 @@ export function startMockApp(port = 15151, {accept = true} = {}) {
                     res.writeHead(500);
                     return res.end("not accepting");
                 }
-                res.writeHead(200);
-                return res.end("OK");
+                return setTimeout(() => {
+                    res.writeHead(200);
+                    res.end("OK");
+                }, delayMs);
             }
             res.writeHead(404);
             res.end();

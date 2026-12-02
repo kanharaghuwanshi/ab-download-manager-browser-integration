@@ -69,11 +69,12 @@ async function usingBackend<T>(block: () => T) {
         if (e instanceof AppApiError) {
             const friendlyNote = browser.i18n.getMessage("connection_error_api_error")
             const loggableReason = e.toLoggableString()
-            await DialogUtils.showAlertInCurrentTab(
+            // MyIDM: not awaited, the alert blocks until the user closes it and the paused browser download waits for us
+            void DialogUtils.showAlertInCurrentTab(
                 `${friendlyNote}\n${loggableReason}`
             )
         } else if (e instanceof NetworkError) {
-            await DialogUtils.showAlertInCurrentTab(
+            void DialogUtils.showAlertInCurrentTab(
                 browser.i18n.getMessage("connection_error_network_error")
             )
         }

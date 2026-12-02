@@ -6,5 +6,7 @@ export interface DownloadRequestItem {
     description: string | null,
     suggestedName: string | null,
     type: "hls" | "http"
+    // MyIDM: chosen variant when link is a HLS master playlist
+    selectedVariant?: string | null
 }
 export type DownloadRequestHeaders = Record<string, string>

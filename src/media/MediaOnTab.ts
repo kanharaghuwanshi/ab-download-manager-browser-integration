@@ -26,6 +26,11 @@ type MediaLinkToProcess = {
     duration?: number,
     size?: number,
     myVariant?: Variant,
+    // MyIDM: the master playlist this variant was listed in; the app gets the master and the chosen variant,
+    // so that a separate audio track is downloaded too
+    masterUrl?: string,
+    // MyIDM: an audio rendition of a master playlist, it is part of every variant
+    isRendition?: boolean,
     isProcessed: boolean, // when it is processed
 }
 
@@ -170,8 +175,18 @@ export class MediaOnTab {
         }
         if (playlist.isMasterPlaylist) {
             const playListEncrypted = HLSUtils.isPlayListEncrypted(playlist);
-            for (let variant of playlist.variants) {
-                const processingMedia = this.getOrCreateProcessingMedia(variant.uri);
+            const absolute = (uri: string) => resolveVariantUrl(request, uri).url
+            // MyIDM: I-frame playlists are thumbnails for seeking, not videos
+            const variants = playlist.variants.filter(variant => !variant.isIFrameOnly)
+            for (let variant of variants) {
+                // the same key processHLS() uses below
+                const processingMedia = this.getOrCreateProcessingMedia(absolute(variant.uri));
+                processingMedia.masterUrl = request.url
+                for (const audio of variant.audio) {
+                    if (audio.uri) {
+                        this.getOrCreateProcessingMedia(absolute(audio.uri)).isRendition = true
+                    }
+                }
 
                 if (playListEncrypted) {
                     processingMedia.isEncrypted = true
@@ -182,23 +197,20 @@ export class MediaOnTab {
             if (playListEncrypted) {
                 return
             }
-            playlist.variants.forEach(variant => {
+            variants.forEach(variant => {
                     const newRequest = run(() =>
                         resolveVariantUrl(request, variant.uri)
                     )
-                this.processHLS(newRequest.url, newRequest.headers)
+                // MyIDM: the captured headers, not those of a Request: it drops Cookie, Referer...
+                this.processHLS(newRequest.url, requestHeaders)
                 }
             )
         } else {
             if (playlist.segments.length == 0) {
                 return // empty list?
             }
-            const filename = getFileFromUrl(playlist.segments[0].uri)
-            const extension = filename && getFileExtension(filename)
-            if (extension !== "ts") {
-                return // we only support ts files for now
-            }
-            mediaToProcess.fileExtension = extension
+            // the app puts .ts and fMP4 segments into an mp4 file
+            mediaToProcess.fileExtension = "mp4"
             mediaToProcess.type = "hls"
             mediaToProcess.link = request.url
             mediaToProcess.duration = _.sumBy(
@@ -280,6 +292,7 @@ export class MediaOnTab {
 export type DownloadableMedia = {
     type: InterceptedMediaType,
     uri: string,
+    selectedVariant?: string,
     requestHeaders?: Record<string, string>,
     displayName?: string
     suggestedFullName?: string,
@@ -319,6 +332,9 @@ function createDownloadableMedia(
     }
     if (mediaLinkToProcess.isEncrypted) {
         // console.log("media is encrypted", {mediaLinkToProcess})
+        return null
+    }
+    if (mediaLinkToProcess.isRendition) {
         return null
     }
     if (!mediaLinkToProcess.fileExtension) {
@@ -363,7 +379,8 @@ function createDownloadableMedia(
         sizeString = createSizeString(mediaLinkToProcess.size)
     }
     return {
-        uri: mediaLinkToProcess.link,
+        uri: mediaLinkToProcess.masterUrl ?? mediaLinkToProcess.link,
+        selectedVariant: mediaLinkToProcess.masterUrl ? mediaLinkToProcess.link : undefined,
         requestHeaders: mediaLinkToProcess.requestHeaders,
         displayName: name,
         suggestedFullName: mediaProps.join("-") + "." + mediaLinkToProcess.fileExtension,
@@ -377,7 +394,7 @@ function createDownloadableMedia(
 }
 
 function createResolutionString(resolution: Resolution) {
-    return `${resolution.width}p`
+    return `${resolution.height}p`
 }
 
 
@@ -404,7 +421,8 @@ async function fetchHSLText(
 
     const response = await run(async () => {
         try {
-            return await fetch(request);
+            // cookies of the site: many playlists need them
+            return await fetch(request, {credentials: "include"});
         } catch (e) {
             return null
         }
