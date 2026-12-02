@@ -4,6 +4,7 @@ import {Manifest2DownloadLinkInterceptor} from "~/linkgrabber/Manifest2DownloadL
 import {run} from "~/utils/ScopeFunctions";
 import {Manifest3DownloadLinkInterceptor} from "~/linkgrabber/Manifest3DownloadLinkInterceptor";
 import {MediaRegistry} from "~/media/MediaRegistry";
+import {onPlaylistCaptured, registerPageHook} from "~/media/PageHook";
 
 export function redirectDownloadLinksToMe() {
     const downloadMediaRegistry = new MediaRegistry()
@@ -18,4 +19,11 @@ export function redirectDownloadLinksToMe() {
     })
     downloadLinkInterceptor.redirectDownloadsToExtension()
     downloadLinkInterceptor.setOnMediaDetectedListener(downloadMediaRegistry)
+    onPlaylistCaptured((tabId, playlist) => {
+        if (downloadLinkInterceptor.acceptsMediaFrom([playlist.url, playlist.pageUrl])) {
+            void downloadMediaRegistry.onPlaylistCaptured(tabId, playlist)
+        }
+    })
+    void registerPageHook()
+    return downloadMediaRegistry
 }

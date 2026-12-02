@@ -21,7 +21,8 @@ export function getManifestForChrome(): ManifestV3 {
         },
         action: getBrowserActionInfo(),
         host_permissions: getHostPermissions(),
-        permissions: getCommonPermissions(),
+        // MyIDM: scripting registers the page hook (see PageHook.ts)
+        permissions: [...getCommonPermissions(), "scripting"],
     }
     /*return {
         manifest_version: 2,

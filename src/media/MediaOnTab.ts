@@ -2,8 +2,12 @@ import browser from "webextension-polyfill";
 import {InterceptedMediaResult, InterceptedMediaType} from "~/linkgrabber/LinkGrabberResponse";
 import {inRange} from "~/utils/NumberUtils";
 import {run} from "~/utils/ScopeFunctions";
-import {Resolution, Variant} from "hls-parser/types";
+import {MasterPlaylist, MediaPlaylist, Resolution} from "hls-parser/types";
 import * as HLSUtils from "~/media/HLSUtils";
+import * as DashUtils from "~/media/DashUtils";
+import {CapturedPlaylist} from "~/media/PageHook";
+import {getHeadersForUrl} from "~/background/actions";
+import {isChrome} from "~/utils/ExtensionInfo";
 import * as MultiMediaUtils from "~/media/MultiMediaUtils"
 import _ from "lodash";
 import HLS from "hls-parser"
@@ -25,13 +29,15 @@ type MediaLinkToProcess = {
     isEncrypted?: boolean,
     duration?: number,
     size?: number,
-    myVariant?: Variant,
+    // MyIDM: what the app calls this choice of [masterUrl], when it is not simply the link
+    selectedVariant?: string,
     // MyIDM: the master playlist this variant was listed in; the app gets the master and the chosen variant,
     // so that a separate audio track is downloaded too
     masterUrl?: string,
     // MyIDM: an audio rendition of a master playlist, it is part of every variant
     isRendition?: boolean,
     isProcessed: boolean, // when it is processed
+    isParsed?: boolean, // MyIDM: the text of the playlist was understood
 }
 
 export interface OnMedialListUpdated {
@@ -75,6 +81,7 @@ export class MediaOnTab {
     reset() {
         this.pageIndex++
         this.currentMediaToProcess = {}
+        this.capturedTexts = {}
     }
 
     getOrCreateProcessingMedia(uri: string) {
@@ -156,76 +163,197 @@ export class MediaOnTab {
         this.onMediaProcessed(mediaToProcess)
     }
 
+    // MyIDM: HLS and DASH. The text is what the page's player got, if the page hook saw it; else it is loaded again.
     private async processHLS(url: string, requestHeaders: Headers) {
         const mediaToProcess = this.getOrCreateProcessingMedia(url);
         if (mediaToProcess.isProcessed) {
             return
         }
         mediaToProcess.isProcessed = true // even if it fails!
-        const request = new Request(url, {
+        applyHeadersToProcessingItem(mediaToProcess, requestHeaders)
+        if (mediaToProcess.isRendition) {
+            return
+        }
+        const content = await this.waitForCapturedText(mediaToProcess) ?? await fetchHSLText(new Request(url, {
             headers: requestHeaders
-        });
-        const content = await fetchHSLText(request)
-        if (content == null) {
+        }))
+        if (content == null || this.isCanceled(mediaToProcess)) {
+            return
+        }
+        this.processPlaylistText(mediaToProcess, content)
+    }
+
+    private processPlaylistText(mediaToProcess: MediaLinkToProcess, content: string) {
+        if (mediaToProcess.isParsed) {
+            return
+        }
+        if (DashUtils.isDashText(content)) {
+            this.processDash(mediaToProcess, content)
             return
         }
         const playlist = this.parseHLS(content)
         if (playlist == null) {
             return
         }
+        mediaToProcess.isParsed = true
         if (playlist.isMasterPlaylist) {
-            const playListEncrypted = HLSUtils.isPlayListEncrypted(playlist);
-            const absolute = (uri: string) => resolveVariantUrl(request, uri).url
-            // MyIDM: I-frame playlists are thumbnails for seeking, not videos
-            const variants = playlist.variants.filter(variant => !variant.isIFrameOnly)
-            for (let variant of variants) {
-                // the same key processHLS() uses below
-                const processingMedia = this.getOrCreateProcessingMedia(absolute(variant.uri));
-                processingMedia.masterUrl = request.url
-                for (const audio of variant.audio) {
-                    if (audio.uri) {
-                        this.getOrCreateProcessingMedia(absolute(audio.uri)).isRendition = true
-                    }
-                }
-
-                if (playListEncrypted) {
-                    processingMedia.isEncrypted = true
-                    continue
-                }
-                processingMedia.myVariant = variant
-            }
-            if (playListEncrypted) {
-                return
-            }
-            variants.forEach(variant => {
-                    const newRequest = run(() =>
-                        resolveVariantUrl(request, variant.uri)
-                    )
-                // MyIDM: the captured headers, not those of a Request: it drops Cookie, Referer...
-                this.processHLS(newRequest.url, requestHeaders)
-                }
-            )
+            this.processMaster(mediaToProcess, playlist)
         } else {
-            if (playlist.segments.length == 0) {
-                return // empty list?
-            }
-            // the app puts .ts and fMP4 segments into an mp4 file
-            mediaToProcess.fileExtension = "mp4"
-            mediaToProcess.type = "hls"
-            mediaToProcess.link = request.url
-            mediaToProcess.duration = _.sumBy(
-                playlist.segments, value => value.duration
-            )
-            mediaToProcess.bandwidth = mediaToProcess.myVariant?.bandwidth
-            mediaToProcess.resolution = mediaToProcess.myVariant?.resolution
-            mediaToProcess.framerate = mediaToProcess.myVariant?.frameRate
-            mediaToProcess.isEncrypted = mediaToProcess.isEncrypted || HLSUtils.isMediaPlayListEncrypted(playlist)
-            // it only needed for media playlist
-            applyHeadersToProcessingItem(mediaToProcess, requestHeaders)
-            this.onMediaProcessed(mediaToProcess)
+            this.processMediaPlaylist(mediaToProcess, playlist)
         }
     }
 
+    private processMaster(master: MediaLinkToProcess, playlist: MasterPlaylist) {
+        const playListEncrypted = HLSUtils.isPlayListEncrypted(playlist);
+        const absolute = (uri: string) => resolveUrl(uri, master.link)
+        // MyIDM: I-frame playlists are thumbnails for seeking, not videos
+        const variants = playlist.variants.filter(variant => !variant.isIFrameOnly)
+        const medias = variants.map(variant => {
+            // the same key processHLS() uses when the player loads it
+            const media = this.getOrCreateProcessingMedia(absolute(variant.uri));
+            media.masterUrl = master.link
+            for (const audio of [...variant.audio, ...variant.subtitles]) {
+                if (audio.uri) {
+                    this.getOrCreateProcessingMedia(absolute(audio.uri)).isRendition = true
+                }
+            }
+            media.type = "hls"
+            // the app puts .ts and fMP4 segments into an mp4 file
+            media.fileExtension = "mp4"
+            media.bandwidth = variant.bandwidth
+            media.resolution = variant.resolution
+            media.framerate = variant.frameRate
+            media.isEncrypted = media.isEncrypted || playListEncrypted
+            media.requestHeaders = media.requestHeaders ?? master.requestHeaders
+            return media
+        })
+        master.type = undefined
+        void this.onMediaProcessed(master)
+        // Variants are not loaded here: the links of some sites work only once, and the player needs them. The player
+        // loads at least one itself, that tells the length and whether it is encrypted. If we did not see that, load one.
+        setTimeout(() => {
+            const first = medias[0]
+            if (first && !playListEncrypted && !this.isCanceled(first) && medias.every(media => !media.isProcessed && !media.isParsed)) {
+                void this.processHLS(first.link, new Headers(master.requestHeaders))
+            }
+        }, 4000)
+    }
+
+    private processMediaPlaylist(media: MediaLinkToProcess, playlist: MediaPlaylist) {
+        if (playlist.segments.length == 0) {
+            return // empty list?
+        }
+        media.fileExtension = "mp4"
+        media.type = "hls"
+        const duration = _.sumBy(
+            playlist.segments, value => value.duration
+        )
+        const encrypted = HLSUtils.isMediaPlayListEncrypted(playlist)
+        // the other qualities of the same video have the same length and protection
+        const same = media.masterUrl
+            ? Object.values(this.currentMediaToProcess).filter(other => other.masterUrl === media.masterUrl)
+            : [media]
+        for (const item of same) {
+            item.duration = item.duration ?? duration
+            item.isEncrypted = item.isEncrypted || encrypted
+        }
+        void this.onMediaProcessed(media)
+    }
+
+    private processDash(manifest: MediaLinkToProcess, content: string) {
+        manifest.isParsed = true
+        const info = DashUtils.parseDash(content)
+        if (info == null) {
+            return
+        }
+        for (const quality of info.qualities) {
+            const media = this.getOrCreateProcessingMedia(manifest.link + "#" + quality.variant)
+            media.isProcessed = true
+            media.type = "hls" // the app has one downloader for both
+            media.fileExtension = "mp4"
+            media.masterUrl = manifest.link
+            media.selectedVariant = quality.variant
+            media.bandwidth = quality.bandwidth
+            media.resolution = quality.height ? {width: quality.width ?? 0, height: quality.height} : undefined
+            media.framerate = quality.frameRate
+            media.duration = info.duration
+            media.requestHeaders = manifest.requestHeaders
+        }
+        void this.onMediaProcessed(manifest)
+    }
+
+    // ---- playlists captured by the page hook
+
+    private capturedTexts: Record<string, string> = {}
+
+    private async waitForCapturedText(media: MediaLinkToProcess): Promise<string | null> {
+        if (!isPageHookAvailable()) {
+            return null
+        }
+        for (let i = 0; i < 15; i++) {
+            const text = this.capturedTexts[media.link]
+            if (text !== undefined || this.isCanceled(media)) {
+                return text ?? null
+            }
+            await new Promise(resolve => setTimeout(resolve, 100))
+        }
+        return null
+    }
+
+    async processCaptured(playlist: CapturedPlaylist) {
+        const pageIndex = this.pageIndex
+        const key = capturedKey(playlist.url, playlist.pageUrl)
+        // playlists made by the page (blob:) can list other ones; the app looks them up by the same key
+        const text = playlist.text.replace(/blob:[^\s"']+/g, url => capturedKey(url, playlist.pageUrl))
+        const size = _.sumBy(Object.values(this.capturedTexts), it => it.length)
+        const count = Object.keys(this.capturedTexts).length
+        if (!(key in this.capturedTexts) && (count >= MAX_CAPTURED_COUNT || size + text.length > MAX_CAPTURED_SIZE)) {
+            return
+        }
+        this.capturedTexts[key] = text
+        if (!playlist.url.startsWith("blob:")) {
+            // the request itself is usually seen too, with the headers that were really sent
+            await new Promise(resolve => setTimeout(resolve, 1000))
+        }
+        if (this.pageIndex !== pageIndex || this.isClosed) {
+            return
+        }
+        const media = this.getOrCreateProcessingMedia(key)
+        if (media.isParsed || media.isRendition) {
+            return
+        }
+        media.isProcessed = true
+        if (!media.requestHeaders) {
+            const headers = await getHeadersForUrl(key) ?? {}
+            media.requestHeaders = {..._.omit(headers, "Host"), "Referer": playlist.pageUrl}
+        }
+        if (this.pageIndex === pageIndex) {
+            this.processPlaylistText(media, text)
+        }
+    }
+
+    /** everything the browser has loaded for this download, see DownloadRequestItem.playlists */
+    playlistsFor(link: string, selectedVariant: string | null | undefined): Record<string, string> | null {
+        const result: Record<string, string> = {}
+        let size = 0
+        const add = (url: string) => {
+            const length = this.capturedTexts[url]?.length
+            if (length !== undefined && size + length <= MAX_PLAYLISTS_PER_DOWNLOAD) {
+                size += length
+                result[url] = this.capturedTexts[url]
+            }
+        }
+        add(link)
+        if (selectedVariant) {
+            add(selectedVariant)
+            for (const media of Object.values(this.currentMediaToProcess)) {
+                if (media.isRendition) {
+                    add(media.link)
+                }
+            }
+        }
+        return _.isEmpty(result) ? null : result
+    }
 
     parseHLS(
         hlsContent: string,
@@ -380,7 +508,9 @@ function createDownloadableMedia(
     }
     return {
         uri: mediaLinkToProcess.masterUrl ?? mediaLinkToProcess.link,
-        selectedVariant: mediaLinkToProcess.masterUrl ? mediaLinkToProcess.link : undefined,
+        selectedVariant: mediaLinkToProcess.masterUrl
+            ? mediaLinkToProcess.selectedVariant ?? mediaLinkToProcess.link
+            : undefined,
         requestHeaders: mediaLinkToProcess.requestHeaders,
         displayName: name,
         suggestedFullName: mediaProps.join("-") + "." + mediaLinkToProcess.fileExtension,
@@ -461,20 +591,29 @@ async function fetchHSLText(
 }
 
 
-function resolveVariantUrl(
-    request: Request, // manifest request
-    variantUrl: string,
-) {
+function resolveUrl(url: string, base: string) {
     try {
-        const parsed = new URL(variantUrl, request.url);
-        const o: Request = new Request(parsed.toString())
-        request.headers.forEach((value, key, _) => {
-            o.headers.set(key, value);
-        })
-        return o
+        return new URL(url, base).href
     } catch (e) {
-        return new Request(variantUrl)
+        return url
     }
+}
+
+const MAX_CAPTURED_COUNT = 40
+// native messages are limited to 4 MB, and the text is escaped twice in them
+const MAX_PLAYLISTS_PER_DOWNLOAD = 2 * 1024 * 1024
+const MAX_CAPTURED_SIZE = 8 * 1024 * 1024
+
+function isPageHookAvailable() {
+    return isChrome()
+}
+
+/** the app needs a http link; a playlist made by the page (blob:) gets one on that page */
+function capturedKey(url: string, pageUrl: string) {
+    if (!url.startsWith("blob:")) {
+        return url
+    }
+    return pageUrl.split("#")[0] + "#abdm-" + shortSafeHash(url, 12)
 }
 
 /**

@@ -32,13 +32,16 @@ export const HLS_CONTENT_TYPES = [
     "application/vnd.apple.mpegurl",
     "audio/mpegurl",
     "audio/x-mpegurl",
+    "application/dash+xml",
 ]
+
 export function isHLSResponse(url: string, contentType: string | null | undefined) {
     if (contentType && HLS_CONTENT_TYPES.some(type => contentType.toLowerCase().startsWith(type))) {
         return true
     }
     try {
-        return new URL(url).pathname.toLowerCase().endsWith(".m3u8")
+        const path = new URL(url).pathname.toLowerCase()
+        return path.endsWith(".m3u8") || path.endsWith(".mpd")
     } catch (e) {
         return false
     }
