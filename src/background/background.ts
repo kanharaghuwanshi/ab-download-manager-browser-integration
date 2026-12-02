@@ -6,15 +6,17 @@ import {onMessage} from "webext-bridge/background";
 import {addDownload, getHeadersForUrls} from "~/background/actions";
 import {keepListeningToEvents} from "~/utils/extension-api";
 import {IS_MV3} from "~/utils/ManifestUtil";
+import {MediaRegistry} from "~/media/MediaRegistry";
+import {DownloadRequestItem} from "~/interfaces/DownloadRequestItem";
 import {setHoldingKey} from "~/background/BackgroundSharedState";
 import {DefinedCommands} from "~/message/Commands";
 import {defineExtensionEntry} from "~/utils/DefineExtensionEntry";
 import platformInfoProvider from "~/utils/platform/InitPlatformFromBackground";
 import BackgroundEntryType from "~/utils/EntryPointTypes/background/BackgroundEntryType";
 
-function receiveMessageFromContentScripts() {
+function receiveMessageFromContentScripts(mediaRegistry: MediaRegistry) {
     onMessage(DefinedCommands.ADD_DOWNLOAD, async (msg) => {
-        return await addDownload(msg.data)
+        return await addDownload(msg.data.map((item: DownloadRequestItem) => mediaRegistry.addPlaylists(msg.sender.tabId, item)))
     })
     onMessage(DefinedCommands.TEST_HTTP_PORT, async (msg) => {
         return await backend.httpPing(msg.data)
@@ -49,8 +51,7 @@ export default defineExtensionEntry()
             }
             await Backend.boot()
             disposable.add(initializeOptions())
-            redirectDownloadLinksToMe()
-            receiveMessageFromContentScripts()
+            receiveMessageFromContentScripts(redirectDownloadLinksToMe())
             console.log("ab dm extension loaded successfully")
         } catch (e) {
             console.log("extension loading fail", e)

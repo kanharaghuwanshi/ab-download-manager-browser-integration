@@ -688,6 +688,14 @@ export abstract class DownloadLinkInterceptor {
         }
     }
 
+    /** MyIDM: same rules as shouldProcessMedia() for playlists that the page hook captured */
+    acceptsMediaFrom(urls: string[]) {
+        if (!Configs.getLatestConfig().popupEnabled) {
+            return false
+        }
+        return !urls.some(url => this.isInConfigBlacklist(url) || this.isInMediaBlackList(url))
+    }
+
     private shouldProcessMedia(
         details: WebRequest.OnResponseStartedDetailsType | WebRequest.OnCompletedDetailsType,
         checkSize: boolean = true,

@@ -5,6 +5,8 @@ import {DownloadableMedia, MediaOnTab} from "~/media/MediaOnTab";
 import {sendMessage} from "webext-bridge/background";
 import * as HLSUtils from "~/media/HLSUtils"
 import {DefinedCommands} from "~/message/Commands";
+import {CapturedPlaylist} from "~/media/PageHook";
+import {DownloadRequestItem} from "~/interfaces/DownloadRequestItem";
 
 export class MediaRegistry implements OnMediaInterceptedFromRequestListener {
     private readonly tabsMap: Record<number, MediaOnTab | undefined> = {}
@@ -53,6 +55,19 @@ export class MediaRegistry implements OnMediaInterceptedFromRequestListener {
         )
     }
 
+
+    // MyIDM: see PageHook
+    async onPlaylistCaptured(tabId: number, playlist: CapturedPlaylist) {
+        await this.getOrCreateMediaInPage(tabId).processCaptured(playlist)
+    }
+
+    addPlaylists(tabId: number, item: DownloadRequestItem): DownloadRequestItem {
+        if (item.type !== "hls") {
+            return item
+        }
+        const playlists = this.tabsMap[tabId]?.playlistsFor(item.link, item.selectedVariant)
+        return playlists ? {...item, playlists} : item
+    }
 
     async onMediaDetected(tabId: number, mediaResult: InterceptedMediaResult) {
         if (tabId < 0) {
