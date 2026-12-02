@@ -16,6 +16,8 @@ export function createHttpApiClient(
     )
 }
 
+const ADD_DOWNLOAD_TIMEOUT = 10_000
+
 export class HttpApi implements IAppApi {
     constructor(private apiUrl: string) {
     }
@@ -23,13 +25,13 @@ export class HttpApi implements IAppApi {
     private async request(
         path: string,
         payload: any,
+        timeout: number = 500,
     ) {
         const apiKey = getLatestConfig().apiKey
         const headers: HeadersInit = {}
         if (!isNullOrBlank(apiKey)) {
             headers[Constants.authHeaderName] = apiKey
         }
-        const timeout = 500
         const controller = new AbortController()
         const id = setTimeout(() => controller.abort(), timeout)
         let response: Response
@@ -56,7 +58,9 @@ export class HttpApi implements IAppApi {
     }
 
     async addDownload(request: AddDownloadRequest) {
-        await this.request("add", request)
+        // MyIDM: a slow answer must not count as "app is down": the browser would then keep its own copy too.
+        // When the app is not running the connection is refused at once, so this is not felt in that case.
+        await this.request("add", request, ADD_DOWNLOAD_TIMEOUT)
         return true
     }
 

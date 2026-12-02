@@ -29,9 +29,9 @@ const only = opt("--only", null)?.split(",");
 const headful = args.includes("--headful");
 const realApp = args.includes("--real-app");
 const noExtension = args.includes("--no-extension"); // control run: what the browser does by itself
-// mock app behaviour: accept (default) | reject (answers 500 to /add) | down (no app at all)
+// mock app behaviour: accept (default) | slow (accepts after 2 s) | reject (answers 500 to /add) | down (no app at all)
 const appMode = opt("--app-mode", "accept");
-const settleMs = Number(opt("--settle", "3500"));
+const settleMs = Number(opt("--settle", opt("--app-mode", "accept") === "slow" ? "6000" : "3500"));
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -105,14 +105,16 @@ async function runBrowser(name, site, app) {
                 headersOk = !!v && v.includes(c.expectHeader[1]);
             }
             const captured = !!match;
-            const browserKept = browserDls.some(d => d.state === "completed");
+            // a small file can complete before the extension pauses it; what counts is whether its copy stays
+            const completed = browserDls.some(d => d.state === "completed");
+            const browserKept = completed && leftoverFiles.length > 0;
             let verdict;
-            if (appMode !== "accept") {
+            if (appMode === "reject" || appMode === "down") {
                 // the app can't take it: the browser must download the file itself
                 verdict = browserKept ? "FALLBACK OK" : openedInTab ? "OPENED IN TAB" : "LOST";
-            } else if (captured && !browserKept) verdict = headersOk === false ? "HEADERS-MISSING" : "OK";
-            else if (captured && browserKept) verdict = "DOUBLE";
-            else if (captured && openedInTab) verdict = "OK + ALSO OPENED IN TAB";
+            } else if (captured && browserKept) verdict = "DOUBLE";
+            else if (captured && openedInTab) verdict = "DOUBLE (OPENED IN TAB)";
+            else if (captured) verdict = headersOk === false ? "HEADERS-MISSING" : completed ? "OK (copy removed)" : "OK";
             else if (!captured && browserKept) verdict = c.expectUrl ? "MISSED" : "BROWSER (expected)";
             else verdict = "LOST";
             results.push({
@@ -142,7 +144,7 @@ if (!fs.existsSync(path.join(extensionDir, "manifest.json"))) {
     process.exit(2);
 }
 const site = await startSite(0);
-const app = realApp || appMode === "down" ? null : await startMockApp(15151, {accept: appMode !== "reject"});
+const app = realApp || appMode === "down" ? null : await startMockApp(15151, {accept: appMode !== "reject", delayMs: appMode === "slow" ? 2000 : 0});
 console.log(`site on ${site.port}, ${realApp ? "using the REAL app on 15151" : "mock app on 15151"}`);
 const out = [];
 const all = {};

@@ -386,6 +386,10 @@ export abstract class DownloadLinkInterceptor {
                         // then removing it
                         // }
                         await this.onDownloadSendToAppSuccess(request.finalRequest)
+                        if (!this.canBlockResponse() && details.type === "main_frame") {
+                            // not awaited, it only tidies up the tab
+                            void this.leaveTabThatOpenedTheFile(request.finalRequest)
+                        }
                         return this.cancelResponse()
                     } else {
                         await this.onDownloadSendToAppFailed(request)
@@ -509,6 +513,26 @@ export abstract class DownloadLinkInterceptor {
     }
 
     /**
+     * MyIDM: a file the browser can display (video, audio, pdf) opens in the tab because MV3 can't block the
+     * response. The app has it now, so go back instead of loading it a second time.
+     */
+    private async leaveTabThatOpenedTheFile(request: WebRequest.OnSendHeadersDetailsType) {
+        for (let i = 0; i < 30; i++) {
+            try {
+                const tab = await browser.tabs.get(request.tabId)
+                if (tab.url === request.url) {
+                    await browser.tabs.goBack(request.tabId)
+                    return
+                }
+            } catch (e) {
+                // the tab was closed, or it has no page to go back to
+                return
+            }
+            await new Promise(resolve => setTimeout(resolve, 100))
+        }
+    }
+
+    /**
      * MyIDM: pause the browser's own download while the app is asked to take it, then cancel it if the app accepted
      * or resume it if the app is down / refused. Before this, MV3 cancelled first and a refused download was lost.
      */
@@ -545,8 +569,13 @@ export abstract class DownloadLinkInterceptor {
     async cancelDownload(id: number) {
         try {
             await browser.downloads.cancel(id)
+            // MyIDM: a small file may already be complete (cancel does nothing then). Its file has to go before
+            // the history entry: after erase() the id is unknown and removeFile() fails.
+            const [item] = await browser.downloads.search({id: id})
+            if (item?.state === "complete") {
+                await browser.downloads.removeFile(id)
+            }
             await browser.downloads.erase({id: id})
-            await browser.downloads.removeFile(id)
         } catch (error) {
 
         }
