@@ -8,6 +8,8 @@ export const DefinedCommands = Object.freeze({
     TEST_NATIVE_MESSAGING: "test_native_messaging",
     TEST_HTTP_PORT: "test_http_port",
     IS_APP_REACHABLE: "is_app_reachable",
+    // MyIDM
+    DOWNLOAD_PAGE_WITH_YTDLP: "download_page_with_ytdlp",
     GET_HEADERS: "get_headers",
     SET_HOLDING_KEY: "set_holding_key",
     GET_PLATFORM: "get_platform",

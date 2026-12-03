@@ -1,3 +1,4 @@
+import {downloadActivePageWithYtDlp} from "~/ytdlp/YtDlp";
 import {initializeOptions} from "~/contextmenus/ContextMenus";
 import * as backend from "~/backend/Backend"
 import * as Backend from "~/backend/Backend"
@@ -26,6 +27,9 @@ function receiveMessageFromContentScripts(mediaRegistry: MediaRegistry) {
     })
     onMessage(DefinedCommands.IS_APP_REACHABLE, async (msg) => {
         return await backend.isAppReachable()
+    })
+    onMessage(DefinedCommands.DOWNLOAD_PAGE_WITH_YTDLP, async () => {
+        return await downloadActivePageWithYtDlp()
     })
     onMessage(DefinedCommands.SHOW_LOG, (msg) => {
         console.log(...msg.data)

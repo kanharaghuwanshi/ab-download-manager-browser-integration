@@ -86,6 +86,20 @@ function MoreSettings() {
 
 }
 
+// MyIDM
+function DownloadWithYtDlp() {
+    return <OptionItem
+        onClick={async () => {
+            await sendMessage(DefinedCommands.DOWNLOAD_PAGE_WITH_YTDLP, null, "background")
+            window.close()
+        }}
+        left={
+            <div data-testid="ytdlp">{browser.i18n.getMessage("browser_action_download_with_ytdlp")}</div>
+        }
+        right={null}
+    />
+}
+
 function Header(
     props: {
         canReachable: boolean | null
@@ -130,6 +144,7 @@ const BrowserActionUi: React.FC<{
             <AutoCaptureSection enabled={vm.autoCaptureLinks} toggle={(v) => vm.setAutoCaptureLinks(v)}/>
             <EnableSection enabled={vm.popupEnabled} toggle={(v) => vm.setPopupEnabled(v)}/>
             <SilentAddDownload enabled={vm.silentAddDownload} toggle={(v) => vm.setSilentAddDownload(v)}/>
+            <DownloadWithYtDlp/>
             <MoreSettings/>
         </div>
     </div>
