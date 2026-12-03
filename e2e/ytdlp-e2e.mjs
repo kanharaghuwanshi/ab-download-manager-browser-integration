@@ -1,9 +1,10 @@
 // MyIDM e2e: "Download video on this page (yt-dlp)" in the popup and in the context menu.
-// With the mock app the request is checked; with --real-app the packaged app downloads --url (needs ffmpeg/ffprobe).
+// With the mock app the request is checked; with --real-app the packaged app downloads the video of a local page (or of
+// --url, from the internet) and the file is checked (needs ffmpeg/ffprobe).
 //
-// Usage: node ytdlp-e2e.mjs [--browser chrome|edge] [--real-app --url <video page>] [--keep]
+// Usage: node ytdlp-e2e.mjs [--browser chrome|edge] [--real-app [--url <video page>]] [--keep]
 import puppeteer from "puppeteer-core";
-import {spawnSync} from "node:child_process";
+import {execFileSync, spawnSync} from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -27,9 +28,21 @@ const check = (ok, text) => { console.log(`${ok ? "ok  " : "FAIL"} ${text}`); fa
 const readItems = () => fs.existsSync(listDir) ? fs.readdirSync(listDir).filter(f => /^\d+\.json$/.test(f))
     .map(f => { try { return JSON.parse(fs.readFileSync(path.join(listDir, f), "utf8")); } catch { return null; } }).filter(Boolean) : [];
 
+const work = fs.mkdtempSync(path.join(os.tmpdir(), "abdm-ytdlp-site-"));
+const video = path.join(work, "video.mp4");
+if (realApp) execFileSync("ffmpeg", ["-y", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30:duration=60",
+    "-f", "lavfi", "-i", "sine=duration=60", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", video]);
 const site = http.createServer((req, res) => {
+    if (req.url.startsWith("/video.mp4") && !realApp) { res.writeHead(404); return res.end(); }
+    if (req.url.startsWith("/video.mp4")) {
+        const size = fs.statSync(video).size, range = /bytes=(\d+)-(\d*)/.exec(req.headers.range || "");
+        const from = range ? Number(range[1]) : 0, to = range && range[2] ? Number(range[2]) : size - 1;
+        res.writeHead(range ? 206 : 200, {"Content-Type": "video/mp4", "Accept-Ranges": "bytes", "Content-Length": to - from + 1,
+            ...(range ? {"Content-Range": `bytes ${from}-${to}/${size}`} : {})});
+        return req.method === "HEAD" ? res.end() : fs.createReadStream(video, {start: from, end: to}).pipe(res);
+    }
     res.writeHead(200, {"Content-Type": "text/html", "Set-Cookie": "session=secret; Path=/"});
-    res.end("<!doctype html><title>Video page</title><a href='/watch?v=2'>other</a>");
+    res.end(`<!doctype html><title>Video page: test? ${site.address().port}</title><a href='/watch?v=2'>other</a><video><source src='/video.mp4' type='video/mp4'></video>`);
 });
 await new Promise(r => site.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${site.address().port}`;
@@ -114,6 +127,6 @@ try {
     await browser.close().catch(() => {});
     site.close();
     app?.server.close();
-    fs.rmSync(userDataDir, {recursive: true, force: true, maxRetries: 5, retryDelay: 500});
+    for (const d of [userDataDir, work]) fs.rmSync(d, {recursive: true, force: true, maxRetries: 5, retryDelay: 500});
 }
 process.exitCode = failed ? 1 : 0;
