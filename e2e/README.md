@@ -15,6 +15,7 @@ node run.mjs --no-extension          # control: what the browser does by itself
 node run.mjs --browser edge --only plain,cookie --headful
 node servers.mjs --mock-app          # just serve the test page (http://127.0.0.1:18080/) + mock app, click by hand
 node media-e2e.mjs [--case hls,dash,once,blob,referer] [--real-app] [--stream <m3u8/mpd>] [--pick 180p]   # HLS/DASH, needs ffmpeg
+node ytdlp-e2e.mjs [--real-app [--url <video page>]]   # "Download video on this page"; --real-app needs ffmpeg
 node nm-check.mjs                    # native messaging ping (needs the packaged app's manifest registered)
 node real-e2e.mjs --browser chrome --url <real file url> --sha256 <hex>   # needs the REAL app on 15151
 ```

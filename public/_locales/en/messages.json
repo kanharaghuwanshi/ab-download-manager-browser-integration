@@ -17,6 +17,12 @@
   "context_menu_download_selected_links_with_abdm": {
     "message": "Download selected links with AB DM"
   },
+  "context_menu_download_with_ytdlp": {
+    "message": "Download video on this page (yt-dlp)"
+  },
+  "browser_action_download_with_ytdlp": {
+    "message": "Download video on this page (yt-dlp)"
+  },
   "browser_action_popup_title": {
     "message": "AB DM Quick Settings"
   },

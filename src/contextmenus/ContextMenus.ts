@@ -4,6 +4,7 @@ import {DownloadRequestItem, DownloadRequestHeaders} from "~/interfaces/Download
 import {sendMessage} from "webext-bridge/background"
 import {addDownload, getHeadersForUrl} from "~/background/actions";
 import {DefinedCommands} from "~/message/Commands";
+import {downloadWithYtDlp} from "~/ytdlp/YtDlp";
 import {distinctUntilChanged, map} from "rxjs";
 import {DisposablePossibleType} from "~/utils/disposable";
 
@@ -11,6 +12,7 @@ const optionIds = Object.freeze({
     downloadWithAbDm: "download-with-ab-dm",
     downloadSelectedWithAbDm: "download-selected-with-ab-dm",
     downloadAllLinksWithAbDm: "download-all-links-with-ab-dm",
+    downloadWithYtDlp: "download-with-ytdlp",
 })
 
 async function recreateOptions(
@@ -38,6 +40,14 @@ async function recreateOptions(
             contexts: [
                 "link", "audio", "video", "image"
             ]
+        })
+        browser.contextMenus.create({
+            id: optionIds.downloadWithYtDlp,
+            title: browser.i18n.getMessage("context_menu_download_with_ytdlp"),
+            contexts: [
+                "page", "link", "video", "audio"
+            ],
+            documentUrlPatterns: ["http://*/*", "https://*/*"]
         })
     }
 }
@@ -67,6 +77,10 @@ function createOnCLickHandlers() {
                 }
                 await addDownload([downloadRequest])
                 // backgroundReceiveMessage(addDownloadCommand([downloadRequest]))
+                break
+            case optionIds.downloadWithYtDlp:
+                // a link to a video page, otherwise the page itself (the address of the tab, not of a frame in it)
+                await downloadWithYtDlp(args.linkUrl || clickedTab?.url || args.pageUrl, args.pageUrl ?? null)
                 break
             case optionIds.downloadAllLinksWithAbDm: {
                 const pageTabId = clickedTab?.id
