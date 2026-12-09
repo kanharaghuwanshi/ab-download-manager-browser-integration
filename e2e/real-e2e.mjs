@@ -1,9 +1,10 @@
-// MyIDM e2e: real end-to-end check. A REAL AB Download Manager must already run on 15151.
+// MyIDM e2e: real end-to-end check. A REAL MyIDM must already run on 15151.
 // Opens a throwaway Chrome/Edge profile with the built extension (silent add + silent start enabled in that
 // profile only), clicks a link to a real file on a local page, then waits until the app reports the download
-// as Completed in %USERPROFILE%\.abdm and checks size/SHA-256 and that the browser did not keep its own copy.
+// as Completed in %USERPROFILE%\.myidm and checks size/SHA-256 and that the browser did not keep its own copy.
 //
 // Usage: node real-e2e.mjs --browser chrome|edge --url <file url> [--sha256 <hex>] [--timeout-min 20] [--keep-file]
+//        [--extension <unpacked dir>] [--data-dir .myidm]
 import puppeteer from "puppeteer-core";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -13,7 +14,8 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const extensionDir = path.resolve(here, "..", "dist", "chrome");
+const opt0 = n => (process.argv.indexOf(n) >= 0 ? process.argv[process.argv.indexOf(n) + 1] : null);
+const extensionDir = opt0("--extension") ? path.resolve(opt0("--extension")) : path.resolve(here, "..", "dist", "chrome");
 const BROWSERS = {
     chrome: "C:/Program Files/Google/Chrome/Application/chrome.exe",
     edge: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
@@ -25,7 +27,8 @@ const url = opt("--url", null);
 const expectedSha = opt("--sha256", null)?.toLowerCase();
 const timeoutMin = Number(opt("--timeout-min", "20"));
 if (!url) throw new Error("--url is required");
-const listDir = path.join(os.homedir(), ".abdm", "config", "download_db", "downloadlist");
+// MyIDM keeps its data in .myidm (D-037); --data-dir .abdm for an older build
+const listDir = path.join(os.homedir(), opt("--data-dir", ".myidm"), "config", "download_db", "downloadlist");
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const readItems = () => fs.existsSync(listDir) ? fs.readdirSync(listDir).filter(f => /^\d+\.json$/.test(f)).map(f => {

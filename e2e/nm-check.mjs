@@ -1,5 +1,5 @@
 // MyIDM e2e: checks native messaging between the built extension and the installed/distributable app.
-// Needs the app's native messaging manifest to be registered (run the packaged ABDownloadManager.exe once).
+// Needs the app's native messaging manifest to be registered (run the packaged MyIDM.exe once).
 // Usage: node nm-check.mjs [--browser chrome|edge|all]
 import puppeteer from "puppeteer-core";
 import fs from "node:fs";
@@ -8,7 +8,9 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const extensionDir = path.resolve(here, "..", "dist", "chrome");
+// --extension <dir>: test another unpacked copy, e.g. the one installed with MyIDM (%LOCALAPPDATA%\MyIDM\extension\chrome)
+const e = process.argv.indexOf("--extension");
+const extensionDir = e >= 0 ? path.resolve(process.argv[e + 1]) : path.resolve(here, "..", "dist", "chrome");
 const BROWSERS = {
     chrome: "C:/Program Files/Google/Chrome/Application/chrome.exe",
     edge: "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
