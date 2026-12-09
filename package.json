@@ -1,11 +1,11 @@
 {
   "name": "ab-download-manager-browser-integration",
   "version": "1.5.2",
-  "displayName": "AB Download Manager Browser Integration",
+  "displayName": "MyIDM Browser Integration",
   "author": "AmirHossein Abdolmotallebi",
-  "description": "Download files with AB Download Manager app",
+  "description": "Download files with the MyIDM app (based on AB Download Manager)",
   "repository": "https://github.com/amir1376/ab-download-manager-browser-integration",
-  "homepage": "https://abdownloadmanager.com",
+  "homepage": "https://github.com/kanharaghuwanshi/ab-download-manager",
   "private": true,
   "license": "Apache-2.0",
   "scripts": {

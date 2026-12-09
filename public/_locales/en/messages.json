@@ -9,13 +9,13 @@
     "message": "Please first make a selection"
   },
   "context_menu_download_with_abdm": {
-    "message": "Download with AB DM"
+    "message": "Download with MyIDM"
   },
   "context_menu_download_all_links_with_abdm": {
-    "message": "Download all links on this page with AB DM"
+    "message": "Download all links on this page with MyIDM"
   },
   "context_menu_download_selected_links_with_abdm": {
-    "message": "Download selected links with AB DM"
+    "message": "Download selected links with MyIDM"
   },
   "context_menu_download_with_ytdlp": {
     "message": "Download video on this page (yt-dlp)"
@@ -24,10 +24,10 @@
     "message": "Download video on this page (yt-dlp)"
   },
   "browser_action_popup_title": {
-    "message": "AB DM Quick Settings"
+    "message": "MyIDM Quick Settings"
   },
   "option_ui_title": {
-    "message": "AB Download Manager Extension"
+    "message": "MyIDM Extension"
   },
   "connection_connected": {
     "message": "Connected"
@@ -81,7 +81,7 @@
     "message": "Add To Context Menu"
   },
   "config_context_menu_description": {
-    "message": "Add 'Download With ABDM` to context menu"
+    "message": "Add 'Download With MyIDM` to context menu"
   },
   "config_native_messaging_host": {
     "message": "Native Messaging"
@@ -147,7 +147,7 @@
     "message": "Test"
   },
   "note_about_app_must_be_installed_first": {
-    "message": "In order for this extension to work properly, make sure AB Download Manager is installed, if it doesn't..."
+    "message": "In order for this extension to work properly, make sure MyIDM is installed, if it doesn't..."
   },
   "download_abdm_app": {
     "message": "Download The App"
@@ -162,13 +162,13 @@
     "message": "Project Source Code"
   },
   "abdm_notification_title": {
-    "message": "AB Download Manager"
+    "message": "MyIDM"
   },
   "abdm_notification_download_captured_silently": {
     "message": "Download captured silently"
   },
   "download_media_title": {
-    "message": "Download With ABDM"
+    "message": "Download With MyIDM"
   },
   "config_capture_file_size_limit_kb": {
     "message": "Capture file size minimum (KB)"
