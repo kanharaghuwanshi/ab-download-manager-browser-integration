@@ -78,7 +78,7 @@ try {
         if (item && (item.status === "Completed" || item.status === "Error")) break;
     }
     const secs = (Date.now() - t0) / 1000;
-    if (!item) throw new Error("the app never received the download");
+    if (!item) throw new Error(`the app never received the download (browser own download: ${browserDownloads.map(d => d.state).join("+") || "none"})`);
     const file = path.join(item.folder, item.name);
     const size = fs.existsSync(file) ? fs.statSync(file).size : -1;
     const sha = size > 0 ? await sha256(file) : null;
