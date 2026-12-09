@@ -2,7 +2,7 @@
   "name": "ab-download-manager-browser-integration",
   "version": "1.5.2",
   "displayName": "MyIDM Browser Integration",
-  "author": "AmirHossein Abdolmotallebi",
+  "author": "MyIDM contributors (based on AB Download Manager by AmirHossein Abdolmotallebi)",
   "description": "Download files with the MyIDM app (based on AB Download Manager)",
   "repository": "https://github.com/amir1376/ab-download-manager-browser-integration",
   "homepage": "https://github.com/kanharaghuwanshi/ab-download-manager",
@@ -20,7 +20,8 @@
     "pack:chrome": "npm run build:chrome && web-ext build --source-dir ./dist/chrome --artifacts-dir ./dist --filename chrome.zip",
     "pack": "npm run pack:chrome && npm run pack:firefox && npm run pack:src",
     "serve:firefox": "web-ext run --firefox-profile default-release --start-url \"about:debugging#/runtime/this-firefox\"  --source-dir ./dist/firefox --devtools",
-    "serve:chrome": "web-ext run -t chromium --start-url \"https://example.com\" --source-dir ./dist/chrome"
+    "serve:chrome": "web-ext run -t chromium --start-url \"https://example.com\" --source-dir ./dist/chrome",
+    "package:zips": "node scripts/package-zips.mjs"
   },
   "devDependencies": {
     "@samrum/vite-plugin-web-extension": "^5.1.1",
