@@ -9,9 +9,11 @@ import {run} from "~/utils/ScopeFunctions";
 
 export async function addDownload(
     data: DownloadRequestItem[],
+    // MyIDM
+    extraOptions: Partial<DownloadRequestOptions> = {},
 ) {
     const config = getLatestConfig()
-    const options: DownloadRequestOptions = {...defaultDownloadRequestOptions}
+    const options: DownloadRequestOptions = {...defaultDownloadRequestOptions, ...extraOptions}
     if (config.silentAddDownload) {
         options.silentAdd = true
         options.silentStart = config.silentStartDownload

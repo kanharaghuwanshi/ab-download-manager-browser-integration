@@ -10,6 +10,8 @@ export const DefinedCommands = Object.freeze({
     IS_APP_REACHABLE: "is_app_reachable",
     // MyIDM
     DOWNLOAD_PAGE_WITH_YTDLP: "download_page_with_ytdlp",
+    // MyIDM: a click on a download button that the content script put on the page
+    PAGE_BUTTON_DOWNLOAD: "page_button_download",
     GET_HEADERS: "get_headers",
     SET_HOLDING_KEY: "set_holding_key",
     GET_PLATFORM: "get_platform",

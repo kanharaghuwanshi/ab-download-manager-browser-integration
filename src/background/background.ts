@@ -1,4 +1,5 @@
 import {downloadActivePageWithYtDlp} from "~/ytdlp/YtDlp";
+import {downloadFromPageButton} from "~/pagebuttons/PageButtonDownload";
 import {initializeOptions} from "~/contextmenus/ContextMenus";
 import * as backend from "~/backend/Backend"
 import * as Backend from "~/backend/Backend"
@@ -30,6 +31,9 @@ function receiveMessageFromContentScripts(mediaRegistry: MediaRegistry) {
     })
     onMessage(DefinedCommands.DOWNLOAD_PAGE_WITH_YTDLP, async () => {
         return await downloadActivePageWithYtDlp()
+    })
+    onMessage(DefinedCommands.PAGE_BUTTON_DOWNLOAD, async (msg) => {
+        return await downloadFromPageButton(msg.data as unknown as DownloadRequestItem)
     })
     onMessage(DefinedCommands.SHOW_LOG, (msg) => {
         console.log(...msg.data)
