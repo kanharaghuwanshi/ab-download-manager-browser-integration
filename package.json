@@ -1,6 +1,6 @@
 {
   "name": "ab-download-manager-browser-integration",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "displayName": "MyIDM Browser Integration",
   "author": "MyIDM contributors (based on AB Download Manager by AmirHossein Abdolmotallebi)",
   "description": "Download files with the MyIDM app (based on AB Download Manager)",
