@@ -94,6 +94,8 @@ const ConfigType = z.object({
         return "Delete"
     }),
     apiKey: z.string().catch(""),
+    // MyIDM: put a download button on the videos and file links of every page (D-040); off until the user turns it on
+    pageDownloadButtons: z.boolean().catch(false),
 })
 
 export type Config = z.infer<typeof ConfigType>

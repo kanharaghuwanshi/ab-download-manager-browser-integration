@@ -187,5 +187,11 @@
   },
   "config_bypass_shortcut_description": {
     "message": "When auto-capture of download links is enabled, holding down the shortcut key and clicking on the download link uses the internal browser download method."
+  },
+  "config_page_download_buttons": {
+    "message": "Download Buttons on Pages"
+  },
+  "config_page_download_buttons_description": {
+    "message": "Put a download button on every video and file link of a page: YouTube and other video thumbnails, video players, and links to the file types above. Videos are downloaded with yt-dlp. Whether the Add Download window opens is set in the app (the window itself has a \"Don't show this window\" checkbox for these buttons)."
   }
 }

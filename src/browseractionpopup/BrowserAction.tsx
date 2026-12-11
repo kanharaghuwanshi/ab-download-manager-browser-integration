@@ -32,6 +32,7 @@ class BrowserActionViewModel extends BaseViewModel {
             this.autoCaptureLinks = config.autoCaptureLinks
             this.popupEnabled = config.popupEnabled
             this.silentAddDownload = config.silentAddDownload
+            this.pageDownloadButtons = config.pageDownloadButtons
         })
         run(async () => {
             const isAppReachable = await sendMessage(
@@ -49,6 +50,9 @@ class BrowserActionViewModel extends BaseViewModel {
     autoCaptureLinks!: boolean
     @observable
     silentAddDownload!: boolean
+    // MyIDM (D-040)
+    @observable
+    pageDownloadButtons!: boolean
 
     @observable
     canReachable: boolean | null = null
@@ -64,6 +68,10 @@ class BrowserActionViewModel extends BaseViewModel {
 
     setPopupEnabled(value: boolean) {
         Configs.setConfigItem("popupEnabled", value)
+    }
+
+    setPageDownloadButtons(value: boolean) {
+        Configs.setConfigItem("pageDownloadButtons", value)
     }
 
     setSilentAddDownload(value: boolean) {
@@ -143,6 +151,7 @@ const BrowserActionUi: React.FC<{
         <div className="bg-base-200 shadow">
             <AutoCaptureSection enabled={vm.autoCaptureLinks} toggle={(v) => vm.setAutoCaptureLinks(v)}/>
             <EnableSection enabled={vm.popupEnabled} toggle={(v) => vm.setPopupEnabled(v)}/>
+            <PageButtonsSection enabled={vm.pageDownloadButtons} toggle={(v) => vm.setPageDownloadButtons(v)}/>
             <SilentAddDownload enabled={vm.silentAddDownload} toggle={(v) => vm.setSilentAddDownload(v)}/>
             <DownloadWithYtDlp/>
             <MoreSettings/>
@@ -188,6 +197,31 @@ function EnableSection(
             <input
                 checked={props.enabled}
                 type="checkbox"
+                className="checkbox"/>
+        }
+    />
+}
+
+// MyIDM (D-040)
+function PageButtonsSection(
+    props: {
+        enabled: boolean,
+        toggle: (v: boolean) => void
+    }
+) {
+    return <OptionItem
+        left={
+            <div>{browser.i18n.getMessage("config_page_download_buttons")}</div>
+        }
+        onClick={
+            () => props.toggle(!props.enabled)
+        }
+        right={
+            <input
+                checked={props.enabled}
+                readOnly
+                type="checkbox"
+                data-testid="page-buttons-toggle"
                 className="checkbox"/>
         }
     />

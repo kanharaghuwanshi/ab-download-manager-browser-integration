@@ -1,6 +1,7 @@
 import {getAllLinksInPage, getLinksFromSelection} from "~/utils/LinkExtractor";
 import * as selectionPopup from "~/popup/selection/SelectionPopup";
 import * as MediaPopup from "~/popup/media/MediaSelectionPopup";
+import * as PageButtons from "~/pagebuttons/PageButtons";
 import {debounce} from "~/utils/Debaunce";
 import * as mousePosition from "~/utils/MouseUtil"
 import * as HoldingKeyTracker from "~/utils/HoldingKeyTracker"
@@ -52,6 +53,8 @@ export default defineExtensionEntry()
         try {
             mousePosition.boot()
             HoldingKeyTracker.boot()
+            // MyIDM (D-040)
+            PageButtons.boot()
             selectionPopup.setOnPopupClicked(async () => {
                 checkAndReportLinks()
             })

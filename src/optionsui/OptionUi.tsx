@@ -79,6 +79,10 @@ class ToolsViewModel extends EventAwareViewModel<ToolsViewModelEvent> implements
     @observable
     captureAllBrowserDownloads!: boolean
 
+    // MyIDM (D-040)
+    @observable
+    pageDownloadButtons!: boolean
+
     @observable
     silentAddDownload!: boolean
     @observable
@@ -117,6 +121,10 @@ class ToolsViewModel extends EventAwareViewModel<ToolsViewModelEvent> implements
 
     setCaptureAllBrowserDownloads(value: boolean) {
         Configs.setConfigItem("captureAllBrowserDownloads", value)
+    }
+
+    setPageDownloadButtons(value: boolean) {
+        Configs.setConfigItem("pageDownloadButtons", value)
     }
 
     setRegisteredFileTypes(types: string[]) {
@@ -292,6 +300,11 @@ const SettingsSection: React.FC<{ vm: ToolsViewModel }> = observer((props) => {
                 toggle={(v) => vm.setCaptureAllBrowserDownloads(v)}
             />
             <Divider/>
+            <PageDownloadButtonsSection
+                value={vm.pageDownloadButtons}
+                toggle={(v) => vm.setPageDownloadButtons(v)}
+            />
+            <Divider/>
             <ShowPopupSection value={vm.popupEnabled} toggle={(v) => vm.setPopupEnabled(v)}/>
             <Divider/>
             <ContextMenuEnabledSection value={vm.contextMenuEnabled} toggle={(v) => vm.setContextMenuEnabled(v)}/>
@@ -390,6 +403,27 @@ function CaptureAllBrowserDownloadsSection(
         }
         description={
             <div>{browser.i18n.getMessage("config_capture_all_browser_downloads_description")}</div>
+        }
+    />
+}
+
+// MyIDM (D-040)
+function PageDownloadButtonsSection(
+    props: {
+        value: boolean,
+        toggle: (v: boolean) => void
+    }
+) {
+    return <OptionItem
+        title={
+            <div>{browser.i18n.getMessage("config_page_download_buttons")}</div>
+        }
+        toggle={
+            <input checked={props.value} onChange={event => props.toggle(event.target.checked)} type="checkbox"
+                   className="checkbox" data-testid="page-download-buttons"/>
+        }
+        description={
+            <div>{browser.i18n.getMessage("config_page_download_buttons_description")}</div>
         }
     />
 }
