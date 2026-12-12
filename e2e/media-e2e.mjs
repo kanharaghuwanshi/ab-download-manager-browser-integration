@@ -125,9 +125,9 @@ try {
     console.log(`---- ${name}`);
     await page.goto(`${base}/page/${name}`);
     await sleep(publicStream ? 12000 : 7500);
-    const items = await page.$$eval(".abdm-media-item", els => els.map(e => e.innerText.replace(/\s+/g, " ").trim()));
+    const items = await page.$$eval(">>> .abdm-media-item", els => els.map(e => e.innerText.replace(/\s+/g, " ").trim()));
     console.log("listed:", JSON.stringify(items));
-    const click = async index => page.$$eval(".abdm-media-item", (els, i) => els[i].click(), index);
+    const click = async index => page.$$eval(">>> .abdm-media-item", (els, i) => els[i].click(), index);
     if (publicStream) {
         check(items.length > 0, "the public stream is listed");
     } else {
