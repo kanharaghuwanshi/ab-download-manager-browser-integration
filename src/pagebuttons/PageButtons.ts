@@ -217,17 +217,17 @@ function createButton(kind: Kind, getItem: () => DownloadRequestItem | null): HT
         width: ${size}px; height: ${size}px;
         padding: ${kind === "overlay" ? 5 : 2}px;
         display: flex; align-items: center; justify-content: center;
-        border-radius: 999px;
-        background: #1f6feb;
-        color: #ffffff;
-        border: 1px solid rgba(255,255,255,0.6);
-        box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+        border-radius: ${kind === "overlay" ? 6 : 4}px;
+        background: #1e1f22;
+        color: #ececec;
+        border: 1px solid rgba(255,255,255,0.16);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.35);
         cursor: pointer;
-        opacity: 0.85;
-        transition: opacity 150ms, transform 150ms;
+        opacity: 0.9;
+        transition: opacity 150ms, background-color 150ms;
     }
-    button:hover { opacity: 1; transform: scale(1.08); }
-    button:focus-visible { outline: 2px solid #ffffff; outline-offset: 1px; }
+    button:hover { opacity: 1; background: #3a7ba3; color: #ffffff; }
+    button:focus-visible { outline: 2px solid #4791bf; outline-offset: 1px; }
     button.done { background: #1a7f37; }
     button.fail { background: #cf222e; }
     `

@@ -1,3 +1,64 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* shadcn/ui tokens; neutral like the MyIDM app, its blue as the only accent */
+@layer base {
+    :root {
+        color-scheme: light dark;
+        --background: 0 0% 100%;
+        --foreground: 0 0% 14%;
+        --card: 0 0% 100%;
+        --card-foreground: 0 0% 14%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 0 0% 14%;
+        --primary: 203 48% 44%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 0 0% 95%;
+        --secondary-foreground: 0 0% 14%;
+        --muted: 0 0% 95%;
+        --muted-foreground: 0 0% 42%;
+        --accent: 0 0% 95%;
+        --accent-foreground: 0 0% 14%;
+        --destructive: 5 80% 50%;
+        --destructive-foreground: 0 0% 100%;
+        --success: 142 55% 34%;
+        --warning: 35 90% 38%;
+        --border: 0 0% 90%;
+        --input: 0 0% 86%;
+        --ring: 203 48% 51%;
+        --radius: 0.5rem;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --background: 225 6% 13%;
+            --foreground: 0 0% 88%;
+            --card: 225 6% 15%;
+            --card-foreground: 0 0% 88%;
+            --popover: 228 6% 17%;
+            --popover-foreground: 0 0% 88%;
+            --primary: 203 48% 51%;
+            --secondary: 225 5% 20%;
+            --secondary-foreground: 0 0% 88%;
+            --muted: 225 5% 20%;
+            --muted-foreground: 225 4% 62%;
+            --accent: 225 5% 21%;
+            --accent-foreground: 0 0% 92%;
+            --destructive: 5 80% 62%;
+            --success: 141 45% 52%;
+            --warning: 43 90% 62%;
+            --border: 225 5% 23%;
+            --input: 225 5% 27%;
+        }
+    }
+
+    * {
+        @apply border-border;
+    }
+
+    body {
+        @apply bg-background text-foreground text-sm antialiased;
+        font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    }
+}

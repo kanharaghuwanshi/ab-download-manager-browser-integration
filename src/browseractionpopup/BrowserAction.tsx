@@ -6,7 +6,12 @@ import {observer} from "mobx-react-lite"
 import {run} from "~/utils/ScopeFunctions";
 import * as Configs from "~/configs/Config";
 import browser from "webextension-polyfill";
-import {AppIcon, SettingsIcon} from "~/components/ReactIcons";
+import {AppIcon} from "~/components/ReactIcons";
+import {Settings, Video} from "lucide-react";
+import {Badge} from "~/components/ui/badge";
+import {Button} from "~/components/ui/button";
+import {Separator} from "~/components/ui/separator";
+import {Switch} from "~/components/ui/switch";
 import {sendMessage} from "webext-bridge/popup";
 import {DefinedCommands} from "~/message/Commands";
 import {defineExtensionEntry} from "~/utils/DefineExtensionEntry";
@@ -81,64 +86,23 @@ class BrowserActionViewModel extends BaseViewModel {
 }
 
 
-function MoreSettings() {
-    return <OptionItem
-        onClick={() => browser.runtime.openOptionsPage()}
-        left={
-            browser.i18n.getMessage("browser_action_more_settings")
-        }
-        right={
-            <SettingsIcon className="w-6 h-6"/>
-        }
-    />
-
-}
-
-// MyIDM
-function DownloadWithYtDlp() {
-    return <OptionItem
-        onClick={async () => {
-            await sendMessage(DefinedCommands.DOWNLOAD_PAGE_WITH_YTDLP, null, "background")
-            window.close()
-        }}
-        left={
-            <div data-testid="ytdlp">{browser.i18n.getMessage("browser_action_download_with_ytdlp")}</div>
-        }
-        right={null}
-    />
-}
-
 function Header(
     props: {
         canReachable: boolean | null
     }
 ) {
     const reachable = props.canReachable
-    let status = run(() => {
-        const commonStyles = "text-sm "
-        if (reachable === true) {
-            return <div className={commonStyles + "text-green-500"}>
-                {browser.i18n.getMessage("connection_connected")}
-            </div>
-        } else if (reachable === false) {
-            return <div className={commonStyles + "text-red-500"}>
-                {browser.i18n.getMessage("connection_not_connected")}
-            </div>
-        } else {
-            return <div className={commonStyles + ""}>
-                {browser.i18n.getMessage("connection_checking")}...
-            </div>
-        }
-    })
-
-
-    return <div className="p-4 bg-base-200 flex flex-row items-center">
-        <AppIcon className="w-8 h-8"/>
-        <div className="min-w-[1rem] flex-1"/>
-        <div>
-            <span>{browser.i18n.getMessage("browser_action_popup_title")}</span>
-            {status}
-        </div>
+    return <div className="flex items-center gap-3 px-3 py-3">
+        <AppIcon className="h-7 w-7 shrink-0"/>
+        <span className="flex-1 text-sm font-semibold">{browser.i18n.getMessage("browser_action_popup_title")}</span>
+        <Badge variant={reachable === null ? "secondary" : reachable ? "success" : "destructive"}>
+            <span className="h-1.5 w-1.5 rounded-full bg-current"/>
+            {
+                reachable === null
+                    ? `${browser.i18n.getMessage("connection_checking")}...`
+                    : browser.i18n.getMessage(reachable ? "connection_connected" : "connection_not_connected")
+            }
+        </Badge>
     </div>
 }
 
@@ -146,127 +110,69 @@ const BrowserActionUi: React.FC<{
     vm: BrowserActionViewModel
 }> = observer((props) => {
     const vm = useViewModel(() => props.vm)
-    return <div data-theme="dark" className="m-auto w-max">
+    return <div className="m-auto w-[21rem] select-none bg-background">
         <Header canReachable={vm.canReachable}/>
-        <div className="bg-base-200 shadow">
-            <AutoCaptureSection enabled={vm.autoCaptureLinks} toggle={(v) => vm.setAutoCaptureLinks(v)}/>
-            <EnableSection enabled={vm.popupEnabled} toggle={(v) => vm.setPopupEnabled(v)}/>
-            <PageButtonsSection enabled={vm.pageDownloadButtons} toggle={(v) => vm.setPageDownloadButtons(v)}/>
-            <SilentAddDownload enabled={vm.silentAddDownload} toggle={(v) => vm.setSilentAddDownload(v)}/>
-            <DownloadWithYtDlp/>
-            <MoreSettings/>
+        <Separator/>
+        <div className="p-1">
+            <ToggleRow title="config_auto_capture_links" value={vm.autoCaptureLinks}
+                       toggle={(v) => vm.setAutoCaptureLinks(v)}/>
+            <ToggleRow title="config_show_popups" value={vm.popupEnabled} toggle={(v) => vm.setPopupEnabled(v)}/>
+            {/* MyIDM (D-040) */}
+            <ToggleRow title="config_page_download_buttons" value={vm.pageDownloadButtons}
+                       toggle={(v) => vm.setPageDownloadButtons(v)} testId="page-buttons-toggle"/>
+            <ToggleRow title="config_silent_add_download" value={vm.silentAddDownload}
+                       toggle={(v) => vm.setSilentAddDownload(v)}/>
+        </div>
+        <Separator/>
+        <div className="flex flex-col p-1">
+            {/* MyIDM */}
+            <ActionRow
+                icon={<Video/>}
+                testId="ytdlp"
+                title="browser_action_download_with_ytdlp"
+                onClick={async () => {
+                    await sendMessage(DefinedCommands.DOWNLOAD_PAGE_WITH_YTDLP, null, "background")
+                    window.close()
+                }}
+            />
+            <ActionRow
+                icon={<Settings/>}
+                title="browser_action_more_settings"
+                onClick={() => browser.runtime.openOptionsPage()}
+            />
         </div>
     </div>
 })
 
-function Divider() {
-    return <div className="w-full bg-base-content/20 h-px"/>
+/** a click anywhere on the row changes the switch */
+function ToggleRow(
+    props: {
+        title: string,
+        value: boolean,
+        toggle: (v: boolean) => void,
+        testId?: string,
+    }
+) {
+    return <label
+        className="flex min-h-[2.25rem] cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 transition-colors duration-150 hover:bg-accent">
+        <span className="flex-1">{browser.i18n.getMessage(props.title)}</span>
+        <Switch checked={props.value} onCheckedChange={props.toggle} data-testid={props.testId}/>
+    </label>
 }
 
-function OptionItem(
+function ActionRow(
     props: {
-        left: ReactNode,
-        right: ReactNode,
+        icon: ReactNode,
+        title: string,
         onClick: () => void,
+        testId?: string,
     }
 ) {
-    return <div onClick={props.onClick}
-                className="flex flex-col space-y-4 hover:bg-primary/10 transition-colors select-none px-4 py-4">
-        <div className="flex flex-row items-center">
-            {props.left}
-            <div className="flex-grow min-w-[1rem]"></div>
-            {props.right}
-        </div>
-    </div>
-}
-
-function EnableSection(
-    props: {
-        enabled: boolean,
-        toggle: (v: boolean) => void
-    }
-) {
-    return <OptionItem
-        left={
-            <div>{browser.i18n.getMessage("config_show_popups")}</div>
-        }
-        onClick={
-            () => props.toggle(!props.enabled)
-        }
-        right={
-            <input
-                checked={props.enabled}
-                type="checkbox"
-                className="checkbox"/>
-        }
-    />
-}
-
-// MyIDM (D-040)
-function PageButtonsSection(
-    props: {
-        enabled: boolean,
-        toggle: (v: boolean) => void
-    }
-) {
-    return <OptionItem
-        left={
-            <div>{browser.i18n.getMessage("config_page_download_buttons")}</div>
-        }
-        onClick={
-            () => props.toggle(!props.enabled)
-        }
-        right={
-            <input
-                checked={props.enabled}
-                readOnly
-                type="checkbox"
-                data-testid="page-buttons-toggle"
-                className="checkbox"/>
-        }
-    />
-}
-
-function SilentAddDownload(
-    props: {
-        enabled: boolean,
-        toggle: (v: boolean) => void
-    }
-) {
-    return <OptionItem
-        left={
-            <div>{browser.i18n.getMessage("config_silent_add_download")}</div>
-        }
-        onClick={
-            () => props.toggle(!props.enabled)
-        }
-        right={
-            <input
-                checked={props.enabled}
-                type="checkbox"
-                className="checkbox"/>
-        }
-    />
-}
-
-function AutoCaptureSection(
-    props: {
-        enabled: boolean,
-        toggle: (v: boolean) => void
-    }
-) {
-    return <OptionItem
-        onClick={
-            () => props.toggle(!props.enabled)
-        }
-        left={
-            <div>{browser.i18n.getMessage("config_auto_capture_links")}</div>
-        }
-        right={
-            <input checked={props.enabled} type="checkbox"
-                   className="checkbox"/>
-        }
-    />
+    return <Button variant="ghost" onClick={props.onClick} data-testid={props.testId}
+                   className="h-9 w-full justify-start px-2 font-normal [&_svg]:text-muted-foreground">
+        {props.icon}
+        {browser.i18n.getMessage(props.title)}
+    </Button>
 }
 
 
